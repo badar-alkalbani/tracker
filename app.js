@@ -4,12 +4,13 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, doc, setDoc, getDoc, collection, query, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// PASTE YOUR firebaseConfig HERE
 const firebaseConfig = {
-  apiKey: "PASTE",
-  authDomain: "PASTE",
-  projectId: "PASTE",
-  appId: "PASTE"
+  apiKey: "AIzaSyAauqj0OSk3bRO2CBkrtgCGzo76jaO2_Bw",
+  authDomain: "habit-tracker-6be79.firebaseapp.com",
+  projectId: "habit-tracker-6be79",
+  storageBucket: "habit-tracker-6be79.firebasestorage.app",
+  messagingSenderId: "1007298473464",
+  appId: "1:1007298473464:web:e7aa9b5fdef13691873a0d"
 };
 
 const app = initializeApp(firebaseConfig);
