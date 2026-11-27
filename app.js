@@ -20,13 +20,12 @@ const db = getFirestore(app);
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const $ = id => document.getElementById(id);
 let user = null;
+let range = 7;
 let state = { prayers: {}, workout: false };
 
-function today() {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-}
+function iso(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
+function today() { return iso(new Date()); }
+function daysBack(n) { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); }
 
 function renderChips() {
   $("prayers").innerHTML = "";
@@ -39,7 +38,6 @@ function renderChips() {
   });
   $("workout").className = "chip" + (state.workout ? " on" : "");
 }
-
 $("workout").onclick = () => { state.workout = !state.workout; renderChips(); };
 
 function updateDeficit() {
@@ -54,8 +52,7 @@ function updateDeficit() {
 ["target", "kcal"].forEach(id => $(id).addEventListener("input", updateDeficit));
 
 async function loadDay() {
-  const ref = doc(db, "users", user.uid, "days", $("date").value);
-  const snap = await getDoc(ref);
+  const snap = await getDoc(doc(db, "users", user.uid, "days", $("date").value));
   const d = snap.exists() ? snap.data() : {};
   state.prayers = d.prayers || {};
   state.workout = !!d.workout;
@@ -68,8 +65,7 @@ async function loadDay() {
 
 async function saveDay() {
   const data = {
-    prayers: state.prayers,
-    workout: state.workout,
+    prayers: state.prayers, workout: state.workout,
     sleep: Number($("sleep").value) || 0,
     kcal: Number($("kcal").value) || 0,
     target: Number($("target").value) || 0
@@ -79,20 +75,117 @@ async function saveDay() {
   $("save").textContent = "Saved";
   setTimeout(() => $("save").textContent = "Save", 1200);
   loadHistory();
+  if (!$("dashView").hidden) loadDashboard();
+}
+
+async function fetchDays(n) {
+  const q = query(collection(db, "users", user.uid, "days"), orderBy("__name__", "desc"), limit(n));
+  const snap = await getDocs(q);
+  const out = [];
+  snap.forEach(s => out.push({ id: s.id, ...s.data() }));
+  return out;
 }
 
 async function loadHistory() {
-  const q = query(collection(db, "users", user.uid, "days"), orderBy("__name__", "desc"), limit(14));
-  const snap = await getDocs(q);
+  const days = await fetchDays(14);
   let html = "<tr><th>Date</th><th>Pray</th><th>Gym</th><th>Sleep</th><th>Net</th></tr>";
-  snap.forEach(s => {
-    const d = s.data();
+  days.forEach(d => {
     const prayed = Object.values(d.prayers || {}).filter(Boolean).length;
     const net = d.target && d.kcal ? d.target - d.kcal : "-";
-    html += `<tr><td>${s.id.slice(5)}</td><td>${prayed}/5</td><td>${d.workout ? "Yes" : "No"}</td><td>${d.sleep || "-"}</td><td>${net}</td></tr>`;
+    html += `<tr><td>${d.id.slice(5)}</td><td>${prayed}/5</td><td>${d.workout ? "Yes" : "No"}</td><td>${d.sleep || "-"}</td><td>${net}</td></tr>`;
   });
   $("history").innerHTML = html;
 }
+
+/* ---------- Dashboard ---------- */
+function barChart(items, { max, line }) {
+  // items: [{label, value, color}], optional line: [numbers] on its own scale
+  const W = 320, H = 130, pad = 18, n = items.length, bw = (W - 10) / n;
+  let s = `<svg viewBox="0 0 ${W} ${H + pad}">`;
+  const hi = max || Math.max(1, ...items.map(i => Math.abs(i.value)));
+  const mid = H / 2;
+  const signed = items.some(i => i.value < 0) || line;
+  const base = signed ? mid : H;
+  const scale = (signed ? mid : H) / hi;
+  items.forEach((it, i) => {
+    const h = Math.abs(it.value) * scale, x = 5 + i * bw;
+    const y = it.value >= 0 ? base - h : base;
+    if (it.value !== null && !isNaN(it.value))
+      s += `<rect x="${x + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="${it.color}"/>`;
+    if (n <= 10 || i % Math.ceil(n / 8) === 0)
+      s += `<text x="${x + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="#64748b">${it.label}</text>`;
+  });
+  if (signed) s += `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#94a3b8" stroke-width="1"/>`;
+  if (line && line.length) {
+    const lm = Math.max(1, ...line.map(Math.abs));
+    const pts = line.map((v, i) => `${5 + i * bw + bw / 2},${mid - (v / lm) * (mid - 6)}`).join(" ");
+    s += `<polyline points="${pts}" fill="none" stroke="#0f172a" stroke-width="2"/>`;
+  }
+  return s + "</svg>";
+}
+
+function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
+
+async function loadDashboard() {
+  const all = await fetchDays(60);
+  const byId = Object.fromEntries(all.map(d => [d.id, d]));
+  const dates = [];
+  for (let i = range - 1; i >= 0; i--) dates.push(daysBack(i));
+  const rows = dates.map(id => ({ id, d: byId[id] }));
+  const logged = rows.filter(r => r.d);
+
+  // stats
+  const sleeps = logged.map(r => r.d.sleep).filter(Boolean);
+  const prayCounts = logged.map(r => Object.values(r.d.prayers || {}).filter(Boolean).length);
+  const workouts = logged.filter(r => r.d.workout).length;
+  let streak = 0, cur = new Date();
+  if (!byId[iso(cur)]?.workout) cur.setDate(cur.getDate() - 1);
+  while (byId[iso(cur)]?.workout) { streak++; cur.setDate(cur.getDate() - 1); }
+  const nets = logged.filter(r => r.d.target && r.d.kcal).map(r => r.d.target - r.d.kcal);
+  const total = nets.reduce((a, b) => a + b, 0);
+  $("stats").innerHTML = [
+    [sleeps.length ? avg(sleeps).toFixed(1) + " h" : "-", "Average sleep"],
+    [logged.length ? Math.round(avg(prayCounts) / 5 * 100) + "%" : "-", "Prayers completed"],
+    [`${workouts} / ${range}`, "Workouts"],
+    [streak + (streak === 1 ? " day" : " days"), "Workout streak"],
+    [nets.length ? (total >= 0 ? "-" : "+") + Math.abs(total) : "-", "Calories (total, kcal)"],
+    [nets.length ? Math.round(avg(nets)) : "-", "Avg daily deficit"]
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+
+  const lab = id => id.slice(8);
+  $("sleepChart").innerHTML = barChart(rows.map(r => ({
+    label: lab(r.id), value: r.d?.sleep || 0,
+    color: (r.d?.sleep || 0) >= 7 ? "#0f766e" : "#f59e0b" })), { max: 10 });
+
+  $("prayerChart").innerHTML = barChart(rows.map(r => {
+    const c = r.d ? Object.values(r.d.prayers || {}).filter(Boolean).length : 0;
+    return { label: lab(r.id), value: c, color: c === 5 ? "#0f766e" : "#5eead4" };
+  }), { max: 5 });
+
+  $("prayerBars").innerHTML = PRAYERS.map(p => {
+    const done = logged.filter(r => r.d.prayers?.[p]).length;
+    const pct = logged.length ? Math.round(done / logged.length * 100) : 0;
+    return `<div class="bar-row"><span class="name">${p}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="pct">${pct}%</span></div>`;
+  }).join("");
+
+  let run = 0;
+  const cum = rows.map(r => { if (r.d?.target && r.d?.kcal) run += r.d.target - r.d.kcal; return run; });
+  $("kcalChart").innerHTML = barChart(rows.map(r => {
+    const v = r.d?.target && r.d?.kcal ? r.d.target - r.d.kcal : 0;
+    return { label: lab(r.id), value: v, color: v >= 0 ? "#15803d" : "#b91c1c" };
+  }), { line: cum });
+}
+
+function showTab(dash) {
+  $("logView").hidden = dash; $("dashView").hidden = !dash;
+  $("tabLog").classList.toggle("on", !dash); $("tabDash").classList.toggle("on", dash);
+  if (dash) loadDashboard();
+}
+$("tabLog").onclick = () => showTab(false);
+$("tabDash").onclick = () => showTab(true);
+[7, 30].forEach(n => $("r" + n).onclick = () => {
+  range = n; $("r7").classList.toggle("on", n === 7); $("r30").classList.toggle("on", n === 30); loadDashboard();
+});
 
 $("date").onchange = loadDay;
 $("save").onclick = saveDay;
