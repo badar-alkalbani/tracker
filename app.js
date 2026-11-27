@@ -96,29 +96,20 @@ async function loadHistory() {
 }
 
 /* ---------- Dashboard ---------- */
-function barChart(items, { max, line }) {
-  // items: [{label, value, color}], optional line: [numbers] on its own scale
+function barChart(items, { max, fmt }) {
   const W = 320, H = 130, pad = 18, n = items.length, bw = (W - 10) / n;
-  let s = `<svg viewBox="0 0 ${W} ${H + pad}">`;
-  const hi = max || Math.max(1, ...items.map(i => Math.abs(i.value)));
-  const mid = H / 2;
-  const signed = items.some(i => i.value < 0) || line;
-  const base = signed ? mid : H;
-  const scale = (signed ? mid : H) / hi;
+  const compact = n > 10, fs = compact ? 7 : 11;
+  let s = `<svg viewBox="0 -14 ${W} ${H + pad + 14}">`;
+  const scale = H / max;
   items.forEach((it, i) => {
-    const h = Math.abs(it.value) * scale, x = 5 + i * bw;
-    const y = it.value >= 0 ? base - h : base;
-    if (it.value !== null && !isNaN(it.value))
-      s += `<rect x="${x + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="${it.color}"/>`;
+    const h = it.value * scale, x = 5 + i * bw, y = H - h;
+    s += `<rect x="${x + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="${it.color}"/>`;
+    if (it.value > 0)
+      s += `<text x="${x + bw / 2}" y="${y - 3}" font-size="${fs}" text-anchor="middle" fill="#0f172a">${fmt(it.value, compact)}</text>`;
     if (n <= 10 || i % Math.ceil(n / 8) === 0)
       s += `<text x="${x + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="#64748b">${it.label}</text>`;
   });
-  if (signed) s += `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#94a3b8" stroke-width="1"/>`;
-  if (line && line.length) {
-    const lm = Math.max(1, ...line.map(Math.abs));
-    const pts = line.map((v, i) => `${5 + i * bw + bw / 2},${mid - (v / lm) * (mid - 6)}`).join(" ");
-    s += `<polyline points="${pts}" fill="none" stroke="#0f172a" stroke-width="2"/>`;
-  }
+  s += `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#94a3b8" stroke-width="1"/>`;
   return s + "</svg>";
 }
 
@@ -132,52 +123,20 @@ async function loadDashboard() {
   const rows = dates.map(id => ({ id, d: byId[id] }));
   const logged = rows.filter(r => r.d);
 
-  // stats
-  const sleeps = logged.map(r => r.d.sleep).filter(Boolean);
-  const prayCounts = logged.map(r => Object.values(r.d.prayers || {}).filter(Boolean).length);
-  const workouts = logged.filter(r => r.d.workout).length;
-  let streak = 0, cur = new Date();
-  if (!byId[iso(cur)]?.workout) cur.setDate(cur.getDate() - 1);
-  while (byId[iso(cur)]?.workout) { streak++; cur.setDate(cur.getDate() - 1); }
-  const sleepTotal = sleeps.reduce((x, y) => x + y, 0);
-  const kcalDays = logged.filter(r => r.d.kcal);
-  const deficits = kcalDays.map(r => CALORIE_TARGET - r.d.kcal);
+  const deficits = logged.filter(r => r.d.kcal).map(r => CALORIE_TARGET - r.d.kcal);
   const totalDef = deficits.reduce((x, y) => x + y, 0);
-  const defCls = totalDef >= 0 ? "good" : "bad";
-  const tiles = [
-    [sleeps.length ? avg(sleeps).toFixed(1) + " h" : "-", "Average sleep per day"],
-    [sleeps.length ? +sleepTotal.toFixed(1) + " h" : "-", `Total sleep (${range} days)`],
-    [deficits.length ? totalDef + " kcal" : "-", totalDef >= 0 ? "Total deficit" : "Total surplus", defCls],
-    [deficits.length ? Math.round(avg(deficits)) + " kcal" : "-", "Average daily deficit"],
-    [kcalDays.length ? kcalDays.reduce((x, r) => x + r.d.kcal, 0) + " kcal" : "-", "Total calories eaten"],
-    [logged.length ? Math.round(avg(prayCounts) / 5 * 100) + "%" : "-", "Prayers completed"],
-    [`${workouts} / ${range}`, "Workouts"],
-    [streak + (streak === 1 ? " day" : " days"), "Workout streak"]
-  ];
-  $("stats").innerHTML = tiles.map(([v, l, c]) => `<div class="stat"><b class="${c || ""}">${v}</b><span>${l}</span></div>`).join("");
+  $("stats").innerHTML = `<div class="stat"><b class="${totalDef >= 0 ? "good" : "bad"}">${deficits.length ? totalDef + " kcal" : "-"}</b><span>${totalDef >= 0 ? "Total deficit" : "Total surplus"} (${range} days)</span></div>`;
 
   const lab = id => id.slice(8);
   $("sleepChart").innerHTML = barChart(rows.map(r => ({
     label: lab(r.id), value: r.d?.sleep || 0,
-    color: (r.d?.sleep || 0) >= 7 ? "#0f766e" : "#f59e0b" })), { max: 10 });
+    color: (r.d?.sleep || 0) >= 7 ? "#0f766e" : "#f59e0b" })),
+    { max: 12, fmt: v => +v.toFixed(1) });
 
   $("prayerChart").innerHTML = barChart(rows.map(r => {
     const c = r.d ? Object.values(r.d.prayers || {}).filter(Boolean).length : 0;
     return { label: lab(r.id), value: c, color: c === 5 ? "#0f766e" : "#5eead4" };
-  }), { max: 5 });
-
-  $("prayerBars").innerHTML = PRAYERS.map(p => {
-    const done = logged.filter(r => r.d.prayers?.[p]).length;
-    const pct = logged.length ? Math.round(done / logged.length * 100) : 0;
-    return `<div class="bar-row"><span class="name">${p}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="pct">${pct}%</span></div>`;
-  }).join("");
-
-  let run = 0;
-  const cum = rows.map(r => { if (r.d?.kcal) run += CALORIE_TARGET - r.d.kcal; return run; });
-  $("kcalChart").innerHTML = barChart(rows.map(r => {
-    const v = r.d?.kcal ? CALORIE_TARGET - r.d.kcal : 0;
-    return { label: lab(r.id), value: v, color: v >= 0 ? "#15803d" : "#b91c1c" };
-  }), { line: cum });
+  }), { max: 5, fmt: (v, compact) => compact ? v : `${v}/5` });
 }
 
 function showTab(dash) {
