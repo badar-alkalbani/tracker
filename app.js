@@ -17,6 +17,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+const CALORIE_TARGET = 2500;
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const $ = id => document.getElementById(id);
 let user = null;
@@ -41,15 +42,15 @@ function renderChips() {
 $("workout").onclick = () => { state.workout = !state.workout; renderChips(); };
 
 function updateDeficit() {
-  const t = Number($("target").value), k = Number($("kcal").value);
-  if (t && k) {
-    const diff = t - k;
+  const k = Number($("kcal").value);
+  if (k) {
+    const diff = CALORIE_TARGET - k;
     $("deficit").innerHTML = diff >= 0
       ? `<span class="good">Deficit: ${diff} kcal</span>`
       : `<span class="bad">Surplus: ${-diff} kcal</span>`;
   } else { $("deficit").textContent = ""; }
 }
-["target", "kcal"].forEach(id => $(id).addEventListener("input", updateDeficit));
+$("kcal").addEventListener("input", updateDeficit);
 
 async function loadDay() {
   const snap = await getDoc(doc(db, "users", user.uid, "days", $("date").value));
@@ -58,7 +59,6 @@ async function loadDay() {
   state.workout = !!d.workout;
   $("sleep").value = d.sleep ?? "";
   $("kcal").value = d.kcal ?? "";
-  $("target").value = d.target ?? localStorage.getItem("target") ?? "";
   renderChips();
   updateDeficit();
 }
@@ -67,10 +67,8 @@ async function saveDay() {
   const data = {
     prayers: state.prayers, workout: state.workout,
     sleep: Number($("sleep").value) || 0,
-    kcal: Number($("kcal").value) || 0,
-    target: Number($("target").value) || 0
+    kcal: Number($("kcal").value) || 0
   };
-  localStorage.setItem("target", data.target);
   await setDoc(doc(db, "users", user.uid, "days", $("date").value), data);
   $("save").textContent = "Saved";
   setTimeout(() => $("save").textContent = "Save", 1200);
@@ -91,7 +89,7 @@ async function loadHistory() {
   let html = "<tr><th>Date</th><th>Pray</th><th>Gym</th><th>Sleep</th><th>Net</th></tr>";
   days.forEach(d => {
     const prayed = Object.values(d.prayers || {}).filter(Boolean).length;
-    const net = d.target && d.kcal ? d.target - d.kcal : "-";
+    const net = d.kcal ? CALORIE_TARGET - d.kcal : "-";
     html += `<tr><td>${d.id.slice(5)}</td><td>${prayed}/5</td><td>${d.workout ? "Yes" : "No"}</td><td>${d.sleep || "-"}</td><td>${net}</td></tr>`;
   });
   $("history").innerHTML = html;
@@ -141,16 +139,22 @@ async function loadDashboard() {
   let streak = 0, cur = new Date();
   if (!byId[iso(cur)]?.workout) cur.setDate(cur.getDate() - 1);
   while (byId[iso(cur)]?.workout) { streak++; cur.setDate(cur.getDate() - 1); }
-  const nets = logged.filter(r => r.d.target && r.d.kcal).map(r => r.d.target - r.d.kcal);
-  const total = nets.reduce((a, b) => a + b, 0);
-  $("stats").innerHTML = [
-    [sleeps.length ? avg(sleeps).toFixed(1) + " h" : "-", "Average sleep"],
+  const sleepTotal = sleeps.reduce((x, y) => x + y, 0);
+  const kcalDays = logged.filter(r => r.d.kcal);
+  const deficits = kcalDays.map(r => CALORIE_TARGET - r.d.kcal);
+  const totalDef = deficits.reduce((x, y) => x + y, 0);
+  const defCls = totalDef >= 0 ? "good" : "bad";
+  const tiles = [
+    [sleeps.length ? avg(sleeps).toFixed(1) + " h" : "-", "Average sleep per day"],
+    [sleeps.length ? +sleepTotal.toFixed(1) + " h" : "-", `Total sleep (${range} days)`],
+    [deficits.length ? totalDef + " kcal" : "-", totalDef >= 0 ? "Total deficit" : "Total surplus", defCls],
+    [deficits.length ? Math.round(avg(deficits)) + " kcal" : "-", "Average daily deficit"],
+    [kcalDays.length ? kcalDays.reduce((x, r) => x + r.d.kcal, 0) + " kcal" : "-", "Total calories eaten"],
     [logged.length ? Math.round(avg(prayCounts) / 5 * 100) + "%" : "-", "Prayers completed"],
     [`${workouts} / ${range}`, "Workouts"],
-    [streak + (streak === 1 ? " day" : " days"), "Workout streak"],
-    [nets.length ? (total >= 0 ? "-" : "+") + Math.abs(total) : "-", "Calories (total, kcal)"],
-    [nets.length ? Math.round(avg(nets)) : "-", "Avg daily deficit"]
-  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+    [streak + (streak === 1 ? " day" : " days"), "Workout streak"]
+  ];
+  $("stats").innerHTML = tiles.map(([v, l, c]) => `<div class="stat"><b class="${c || ""}">${v}</b><span>${l}</span></div>`).join("");
 
   const lab = id => id.slice(8);
   $("sleepChart").innerHTML = barChart(rows.map(r => ({
@@ -169,9 +173,9 @@ async function loadDashboard() {
   }).join("");
 
   let run = 0;
-  const cum = rows.map(r => { if (r.d?.target && r.d?.kcal) run += r.d.target - r.d.kcal; return run; });
+  const cum = rows.map(r => { if (r.d?.kcal) run += CALORIE_TARGET - r.d.kcal; return run; });
   $("kcalChart").innerHTML = barChart(rows.map(r => {
-    const v = r.d?.target && r.d?.kcal ? r.d.target - r.d.kcal : 0;
+    const v = r.d?.kcal ? CALORIE_TARGET - r.d.kcal : 0;
     return { label: lab(r.id), value: v, color: v >= 0 ? "#15803d" : "#b91c1c" };
   }), { line: cum });
 }
