@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.json">
+  <title>My Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; }
+    header { background: #0f766e; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    main { padding: 14px; max-width: 560px; margin: auto; }
+    .card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    label { display: block; margin: 8px 0 4px; font-size: 14px; color: #475569; }
+    input[type=number], input[type=date] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { flex: 1 1 28%; text-align: center; padding: 10px 6px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; cursor: pointer; user-select: none; }
+    .chip.on { background: #0f766e; color: white; border-color: #0f766e; }
+    button { padding: 12px; border: 0; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    .primary { background: #0f766e; color: white; width: 100%; margin-top: 10px; }
+    .ghost { background: transparent; color: white; border: 1px solid white; padding: 6px 10px; font-size: 13px; }
+    #login { text-align: center; padding: 60px 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    td, th { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; text-align: center; }
+    .good { color: #15803d; font-weight: 600; }
+    .bad { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <h1>My Tracker</h1>
+    <p>Private. Sign in to continue.</p>
+    <button class="primary" id="loginBtn">Sign in with Google</button>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <strong>My Tracker</strong>
+      <button class="ghost" id="logoutBtn">Sign out</button>
+    </header>
+    <main>
+      <div class="card">
+        <h2>Day</h2>
+        <input type="date" id="date">
+      </div>
+
+      <div class="card">
+        <h2>Prayers</h2>
+        <div class="row" id="prayers"></div>
+      </div>
+
+      <div class="card">
+        <h2>Workout</h2>
+        <div class="row">
+          <div class="chip" id="workout">Done today</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Sleep and food</h2>
+        <label>Sleep (hours)</label>
+        <input type="number" id="sleep" step="0.25" min="0" max="24">
+        <label>Calories eaten (kcal)</label>
+        <input type="number" id="kcal" min="0">
+        <label>Daily calorie target (kcal)</label>
+        <input type="number" id="target" min="0">
+        <p id="deficit"></p>
+      </div>
+
+      <button class="primary" id="save">Save</button>
+
+      <div class="card" style="margin-top:14px">
+        <h2>Last 14 days</h2>
+        <table id="history"></table>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
