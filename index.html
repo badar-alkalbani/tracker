@@ -49,6 +49,7 @@
     .item input[type=checkbox] { width: 20px; height: 20px; }
     .item button { padding: 6px; background: #fee2e2; color: #b91c1c; font-size: 18px; }
     .add { width: 100%; margin-top: 6px; background: #e2e8f0; color: #0f172a; }
+    .acc { display: grid; grid-template-columns: 1fr 120px; gap: 6px; margin-bottom: 6px; align-items: center; font-size: 15px; }
   </style>
 </head>
 <body>
@@ -97,7 +98,7 @@
 
     <main id="moneyView" hidden>
       <div class="card"><h2>Month</h2><input type="month" id="month"></div>
-      <div class="card"><h2>Salary</h2><input type="number" id="salary" step="0.001" min="0"></div>
+      <div class="card"><h2>Salary by account</h2><div id="accounts"></div></div>
       <div class="card">
         <h2>Expenses</h2>
         <div id="items"></div>
