@@ -32,7 +32,7 @@
     .seg { display: flex; gap: 8px; margin-bottom: 12px; }
     .seg button { flex: 1; background: white; border: 1px solid #cbd5e1; padding: 8px; font-size: 14px; }
     .seg button.on { background: #0f766e; color: white; border-color: #0f766e; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stats { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .stat { background: #f1f5f9; border-radius: 10px; padding: 10px; }
     .stat b { display: block; font-size: 22px; }
     .stat span { font-size: 12px; color: #475569; }
@@ -82,15 +82,9 @@
     </main>
 
     <main id="dashView" hidden>
-      <div class="seg">
-        <button id="r7" class="on">7 days</button>
-        <button id="r30">30 days</button>
-      </div>
       <div class="card"><div class="stats" id="stats"></div></div>
       <div class="card"><h2>Sleep (hours)</h2><div id="sleepChart"></div></div>
       <div class="card"><h2>Prayers per day</h2><div id="prayerChart"></div></div>
-      <div class="card"><h2>Prayer consistency</h2><div id="prayerBars"></div></div>
-      <div class="card"><h2>Daily calorie balance</h2><div id="kcalChart"></div><p class="note">Target 2500 kcal a day. Green is a deficit, red is a surplus. The line is the running total.</p></div>
     </main>
   </div>
 
