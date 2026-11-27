@@ -143,13 +143,90 @@ async function loadDashboard() {
     { max: 1, fmt: () => "Done" });
 }
 
-function showTab(dash) {
-  $("logView").hidden = dash; $("dashView").hidden = !dash;
-  $("tabLog").classList.toggle("on", !dash); $("tabDash").classList.toggle("on", dash);
-  if (dash) loadDashboard();
+function showTab(name) {
+  $("logView").hidden = name !== "log";
+  $("dashView").hidden = name !== "dash";
+  $("moneyView").hidden = name !== "money";
+  $("tabLog").classList.toggle("on", name === "log");
+  $("tabDash").classList.toggle("on", name === "dash");
+  $("tabMoney").classList.toggle("on", name === "money");
+  if (name === "dash") loadDashboard();
+  if (name === "money") loadMoney();
 }
-$("tabLog").onclick = () => showTab(false);
-$("tabDash").onclick = () => showTab(true);
+$("tabLog").onclick = () => showTab("log");
+$("tabDash").onclick = () => showTab("dash");
+$("tabMoney").onclick = () => showTab("money");
+
+/* ---------- Money ---------- */
+const DEFAULT_SALARY = 853;
+const DEFAULT_ITEMS = [["Petrol", 73], ["Food", 60], ["Car clean", 8], ["Saving for ROP", 40], ["Barber", 8],
+  ["Clothes", 16], ["Rent", 100], ["Omantel", 15], ["House", 100], ["Loan", 50], ["Sadaqa", 10], ["Jamiya", 170]]
+  .map(([name, amount]) => ({ name, amount, fixed: true }));
+let money = { salary: 0, items: [] };
+
+const r3 = n => Math.round(n * 1000) / 1000;
+function mk(tag, props) { return Object.assign(document.createElement(tag), props); }
+function prevMonth(m, k) { const [y, mo] = m.split("-").map(Number); const d = new Date(y, mo - 1 - k, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+
+function updateMoneyTotals() {
+  const total = money.items.reduce((s, it) => s + (it.amount || 0), 0);
+  const left = money.salary - total;
+  $("moneyStats").innerHTML =
+    `<div class="stat"><b>${r3(total)}</b><span>Total expenses</span></div>` +
+    `<div class="stat"><b class="${left >= 0 ? "good" : "bad"}">${r3(left)}</b><span>${left >= 0 ? "Left over" : "Over budget"}</span></div>`;
+}
+
+function renderMoney() {
+  $("salary").value = money.salary || "";
+  const box = $("items"); box.innerHTML = "";
+  money.items.forEach((it, i) => {
+    const row = mk("div", { className: "item" });
+    const name = mk("input", { type: "text", value: it.name, placeholder: "Expense" });
+    name.oninput = () => { it.name = name.value; };
+    const amt = mk("input", { type: "number", step: "0.001", min: "0", value: it.amount || "", placeholder: "0" });
+    amt.oninput = () => { it.amount = Number(amt.value) || 0; updateMoneyTotals(); };
+    const fx = mk("input", { type: "checkbox", checked: !!it.fixed, title: "Repeats every month" });
+    fx.onchange = () => { it.fixed = fx.checked; };
+    const del = mk("button", { textContent: "\u00d7", title: "Remove" });
+    del.onclick = () => { money.items.splice(i, 1); renderMoney(); };
+    row.append(name, amt, fx, del);
+    box.appendChild(row);
+  });
+  updateMoneyTotals();
+}
+
+async function loadMoney() {
+  const m = $("month").value;
+  const snap = await getDoc(doc(db, "users", user.uid, "months", m));
+  if (snap.exists()) {
+    const d = snap.data();
+    money = { salary: d.salary || 0, items: d.items || [] };
+  } else {
+    money = { salary: DEFAULT_SALARY, items: DEFAULT_ITEMS.map(x => ({ ...x })) };
+    for (let k = 1; k <= 12; k++) {
+      const p = await getDoc(doc(db, "users", user.uid, "months", prevMonth(m, k)));
+      if (p.exists()) {
+        const d = p.data();
+        money = { salary: d.salary || 0, items: (d.items || []).filter(x => x.fixed).map(x => ({ ...x })) };
+        break;
+      }
+    }
+  }
+  renderMoney();
+}
+
+async function saveMoney() {
+  const items = money.items.filter(it => it.name.trim() || it.amount)
+    .map(it => ({ name: it.name.trim(), amount: it.amount || 0, fixed: !!it.fixed }));
+  await setDoc(doc(db, "users", user.uid, "months", $("month").value), { salary: money.salary, items });
+  $("saveMoney").textContent = "Saved";
+  setTimeout(() => $("saveMoney").textContent = "Save month", 1200);
+}
+
+$("salary").oninput = () => { money.salary = Number($("salary").value) || 0; updateMoneyTotals(); };
+$("addItem").onclick = () => { money.items.push({ name: "", amount: 0, fixed: false }); renderMoney(); };
+$("month").onchange = loadMoney;
+$("saveMoney").onclick = saveMoney;
 
 $("date").onchange = loadDay;
 $("save").onclick = saveDay;
@@ -160,7 +237,7 @@ onAuthStateChanged(auth, u => {
   user = u;
   $("login").hidden = !!u;
   $("app").hidden = !u;
-  if (u) { $("date").value = today(); loadDay(); loadHistory(); }
+  if (u) { $("date").value = today(); $("month").value = today().slice(0, 7); loadDay(); loadHistory(); }
 });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
