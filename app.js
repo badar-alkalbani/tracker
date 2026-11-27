@@ -158,26 +158,37 @@ $("tabDash").onclick = () => showTab("dash");
 $("tabMoney").onclick = () => showTab("money");
 
 /* ---------- Money ---------- */
-const DEFAULT_SALARY = 853;
+const ACCOUNTS = [["sohar", "Sohar International"], ["nbo", "NBO"], ["muscat", "Bank Muscat"], ["cash", "Cash"]];
+const salaryOf = acc => ACCOUNTS.reduce((s, [k]) => s + (acc[k] || 0), 0);
+const accountsOf = d => d.accounts || (d.salary ? { sohar: d.salary } : {});
 const DEFAULT_ITEMS = [["Petrol", 73], ["Food", 60], ["Car clean", 8], ["Saving for ROP", 40], ["Barber", 8],
   ["Clothes", 16], ["Rent", 100], ["Omantel", 15], ["House", 100], ["Loan", 50], ["Sadaqa", 10], ["Jamiya", 170]]
   .map(([name, amount]) => ({ name, amount, fixed: true }));
-let money = { salary: 0, items: [] };
+let money = { accounts: {}, items: [] };
 
 const r3 = n => Math.round(n * 1000) / 1000;
 function mk(tag, props) { return Object.assign(document.createElement(tag), props); }
 function prevMonth(m, k) { const [y, mo] = m.split("-").map(Number); const d = new Date(y, mo - 1 - k, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
 
 function updateMoneyTotals() {
+  const salary = salaryOf(money.accounts);
   const total = money.items.reduce((s, it) => s + (it.amount || 0), 0);
-  const left = money.salary - total;
+  const left = salary - total;
   $("moneyStats").innerHTML =
+    `<div class="stat"><b>${r3(salary)}</b><span>Total salary</span></div>` +
     `<div class="stat"><b>${r3(total)}</b><span>Total expenses</span></div>` +
     `<div class="stat"><b class="${left >= 0 ? "good" : "bad"}">${r3(left)}</b><span>${left >= 0 ? "Left over" : "Over budget"}</span></div>`;
 }
 
 function renderMoney() {
-  $("salary").value = money.salary || "";
+  const acc = $("accounts"); acc.innerHTML = "";
+  ACCOUNTS.forEach(([key, label]) => {
+    const row = mk("div", { className: "acc" });
+    const inp = mk("input", { type: "number", step: "0.001", min: "0", value: money.accounts[key] || "", placeholder: "0" });
+    inp.oninput = () => { money.accounts[key] = Number(inp.value) || 0; updateMoneyTotals(); };
+    row.append(mk("span", { textContent: label }), inp);
+    acc.appendChild(row);
+  });
   const box = $("items"); box.innerHTML = "";
   money.items.forEach((it, i) => {
     const row = mk("div", { className: "item" });
@@ -200,14 +211,14 @@ async function loadMoney() {
   const snap = await getDoc(doc(db, "users", user.uid, "months", m));
   if (snap.exists()) {
     const d = snap.data();
-    money = { salary: d.salary || 0, items: d.items || [] };
+    money = { accounts: accountsOf(d), items: d.items || [] };
   } else {
-    money = { salary: DEFAULT_SALARY, items: DEFAULT_ITEMS.map(x => ({ ...x })) };
+    money = { accounts: {}, items: DEFAULT_ITEMS.map(x => ({ ...x })) };
     for (let k = 1; k <= 12; k++) {
       const p = await getDoc(doc(db, "users", user.uid, "months", prevMonth(m, k)));
       if (p.exists()) {
         const d = p.data();
-        money = { salary: d.salary || 0, items: (d.items || []).filter(x => x.fixed).map(x => ({ ...x })) };
+        money = { accounts: accountsOf(d), items: (d.items || []).filter(x => x.fixed).map(x => ({ ...x })) };
         break;
       }
     }
@@ -218,12 +229,11 @@ async function loadMoney() {
 async function saveMoney() {
   const items = money.items.filter(it => it.name.trim() || it.amount)
     .map(it => ({ name: it.name.trim(), amount: it.amount || 0, fixed: !!it.fixed }));
-  await setDoc(doc(db, "users", user.uid, "months", $("month").value), { salary: money.salary, items });
+  await setDoc(doc(db, "users", user.uid, "months", $("month").value), { accounts: money.accounts, salary: salaryOf(money.accounts), items });
   $("saveMoney").textContent = "Saved";
   setTimeout(() => $("saveMoney").textContent = "Save month", 1200);
 }
 
-$("salary").oninput = () => { money.salary = Number($("salary").value) || 0; updateMoneyTotals(); };
 $("addItem").onclick = () => { money.items.push({ name: "", amount: 0, fixed: false }); renderMoney(); };
 $("month").onchange = loadMoney;
 $("saveMoney").onclick = saveMoney;
