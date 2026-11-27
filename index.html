@@ -26,6 +26,23 @@
     td, th { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; text-align: center; }
     .good { color: #15803d; font-weight: 600; }
     .bad { color: #b91c1c; font-weight: 600; }
+    .tabs { display: flex; background: white; border-bottom: 1px solid #e2e8f0; }
+    .tab { flex: 1; background: none; border-radius: 0; padding: 12px; color: #64748b; border-bottom: 3px solid transparent; }
+    .tab.on { color: #0f766e; border-bottom-color: #0f766e; font-weight: 600; }
+    .seg { display: flex; gap: 8px; margin-bottom: 12px; }
+    .seg button { flex: 1; background: white; border: 1px solid #cbd5e1; padding: 8px; font-size: 14px; }
+    .seg button.on { background: #0f766e; color: white; border-color: #0f766e; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { background: #f1f5f9; border-radius: 10px; padding: 10px; }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { font-size: 12px; color: #475569; }
+    svg { width: 100%; height: auto; display: block; }
+    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; }
+    .bar-row .name { width: 64px; }
+    .bar-row .track { flex: 1; background: #e2e8f0; border-radius: 6px; height: 12px; overflow: hidden; }
+    .bar-row .fill { background: #0f766e; height: 100%; }
+    .bar-row .pct { width: 40px; text-align: right; }
+    .note { font-size: 12px; color: #64748b; margin: 6px 0 0; }
   </style>
 </head>
 <body>
@@ -40,24 +57,15 @@
       <strong>My Tracker</strong>
       <button class="ghost" id="logoutBtn">Sign out</button>
     </header>
-    <main>
-      <div class="card">
-        <h2>Day</h2>
-        <input type="date" id="date">
-      </div>
+    <div class="tabs">
+      <button class="tab on" id="tabLog">Log</button>
+      <button class="tab" id="tabDash">Dashboard</button>
+    </div>
 
-      <div class="card">
-        <h2>Prayers</h2>
-        <div class="row" id="prayers"></div>
-      </div>
-
-      <div class="card">
-        <h2>Workout</h2>
-        <div class="row">
-          <div class="chip" id="workout">Done today</div>
-        </div>
-      </div>
-
+    <main id="logView">
+      <div class="card"><h2>Day</h2><input type="date" id="date"></div>
+      <div class="card"><h2>Prayers</h2><div class="row" id="prayers"></div></div>
+      <div class="card"><h2>Workout</h2><div class="row"><div class="chip" id="workout">Done today</div></div></div>
       <div class="card">
         <h2>Sleep and food</h2>
         <label>Sleep (hours)</label>
@@ -68,13 +76,23 @@
         <input type="number" id="target" min="0">
         <p id="deficit"></p>
       </div>
-
       <button class="primary" id="save">Save</button>
-
       <div class="card" style="margin-top:14px">
         <h2>Last 14 days</h2>
         <table id="history"></table>
       </div>
+    </main>
+
+    <main id="dashView" hidden>
+      <div class="seg">
+        <button id="r7" class="on">7 days</button>
+        <button id="r30">30 days</button>
+      </div>
+      <div class="card"><div class="stats" id="stats"></div></div>
+      <div class="card"><h2>Sleep (hours)</h2><div id="sleepChart"></div></div>
+      <div class="card"><h2>Prayers per day</h2><div id="prayerChart"></div></div>
+      <div class="card"><h2>Prayer consistency</h2><div id="prayerBars"></div></div>
+      <div class="card"><h2>Daily calorie balance</h2><div id="kcalChart"></div><p class="note">Green is a deficit, red is a surplus. The line is the running total.</p></div>
     </main>
   </div>
 
