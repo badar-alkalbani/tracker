@@ -137,6 +137,10 @@ async function loadDashboard() {
     const c = r.d ? Object.values(r.d.prayers || {}).filter(Boolean).length : 0;
     return { label: lab(r.id), value: c, color: c === 5 ? "#0f766e" : "#5eead4" };
   }), { max: 5, fmt: (v, compact) => compact ? v : `${v}/5` });
+
+  $("workoutChart").innerHTML = barChart(rows.map(r => ({
+    label: lab(r.id), value: r.d?.workout ? 1 : 0, color: "#0f766e" })),
+    { max: 1, fmt: () => "Done" });
 }
 
 function showTab(dash) {
