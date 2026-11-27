@@ -21,7 +21,7 @@ const CALORIE_TARGET = 2500;
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const $ = id => document.getElementById(id);
 let user = null;
-let range = 7;
+const DAYS_SHOWN = 7;
 let state = { prayers: {}, workout: false };
 
 function iso(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
@@ -116,16 +116,16 @@ function barChart(items, { max, fmt }) {
 function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
 
 async function loadDashboard() {
-  const all = await fetchDays(60);
+  const all = await fetchDays(1000);
   const byId = Object.fromEntries(all.map(d => [d.id, d]));
   const dates = [];
-  for (let i = range - 1; i >= 0; i--) dates.push(daysBack(i));
+  for (let i = DAYS_SHOWN - 1; i >= 0; i--) dates.push(daysBack(i));
   const rows = dates.map(id => ({ id, d: byId[id] }));
   const logged = rows.filter(r => r.d);
 
-  const deficits = logged.filter(r => r.d.kcal).map(r => CALORIE_TARGET - r.d.kcal);
+  const deficits = all.filter(d => d.kcal).map(d => CALORIE_TARGET - d.kcal);
   const totalDef = deficits.reduce((x, y) => x + y, 0);
-  $("stats").innerHTML = `<div class="stat"><b class="${totalDef >= 0 ? "good" : "bad"}">${deficits.length ? totalDef + " kcal" : "-"}</b><span>${totalDef >= 0 ? "Total deficit" : "Total surplus"} (${range} days)</span></div>`;
+  $("stats").innerHTML = `<div class="stat"><b class="${totalDef >= 0 ? "good" : "bad"}">${deficits.length ? totalDef + " kcal" : "-"}</b><span>${totalDef >= 0 ? "Total deficit" : "Total surplus"} (all logged days)</span></div>`;
 
   const lab = id => id.slice(8);
   $("sleepChart").innerHTML = barChart(rows.map(r => ({
@@ -146,9 +146,6 @@ function showTab(dash) {
 }
 $("tabLog").onclick = () => showTab(false);
 $("tabDash").onclick = () => showTab(true);
-[7, 30].forEach(n => $("r" + n).onclick = () => {
-  range = n; $("r7").classList.toggle("on", n === 7); $("r30").classList.toggle("on", n === 30); loadDashboard();
-});
 
 $("date").onchange = loadDay;
 $("save").onclick = saveDay;
