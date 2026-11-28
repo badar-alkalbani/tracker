@@ -144,18 +144,114 @@ async function loadDashboard() {
 }
 
 function showTab(name) {
-  $("logView").hidden = name !== "log";
-  $("dashView").hidden = name !== "dash";
-  $("moneyView").hidden = name !== "money";
-  $("tabLog").classList.toggle("on", name === "log");
-  $("tabDash").classList.toggle("on", name === "dash");
-  $("tabMoney").classList.toggle("on", name === "money");
+  ["log", "dash", "money", "feed"].forEach(n => {
+    $(n + "View").hidden = n !== name;
+    $("tab" + n[0].toUpperCase() + n.slice(1)).classList.toggle("on", n === name);
+  });
   if (name === "dash") loadDashboard();
   if (name === "money") loadMoney();
+  if (name === "feed" && !$("feedList").children.length) renderFeed();
 }
 $("tabLog").onclick = () => showTab("log");
 $("tabDash").onclick = () => showTab("dash");
 $("tabMoney").onclick = () => showTab("money");
+$("tabFeed").onclick = () => showTab("feed");
+
+/* ---------- Feed ---------- */
+const THOUGHTS = [
+  ["The unexamined life is not worth living.", "Socrates"],
+  ["No man ever steps in the same river twice, for it is not the same river and he is not the same man.", "Heraclitus"],
+  ["It is not things that disturb us, but our judgments about things.", "Epictetus"],
+  ["We suffer more often in imagination than in reality.", "Seneca"],
+  ["The impediment to action advances action. What stands in the way becomes the way.", "Marcus Aurelius"],
+  ["He who has a why to live can bear almost any how.", "Nietzsche"],
+  ["Life can only be understood backwards, but it must be lived forwards.", "Kierkegaard"],
+  ["One must imagine Sisyphus happy.", "Camus"],
+  ["I think, therefore I am.", "Descartes"],
+  ["Existence precedes essence.", "Sartre"],
+  ["Whereof one cannot speak, thereof one must be silent.", "Wittgenstein"],
+  ["A journey of a thousand miles begins with a single step.", "Lao Tzu"],
+  ["Ship of Theseus: if every plank of a ship is replaced over time, is it still the same ship? Your own cells are replaced over the years. What makes you the same person?", "Thought experiment"],
+  ["Experience machine: you can plug into a machine that gives you any life you want, feeling completely real. Would you? If not, what do you value beyond feeling good?", "Thought experiment (Nozick)"],
+  ["Veil of ignorance: design a society without knowing who you will be in it. Rich or poor, healthy or sick. Which rules would you choose?", "Thought experiment (Rawls)"],
+  ["Allegory of the cave: prisoners see only shadows on a wall and take them for reality. What shadows might you be mistaking for the real thing?", "Plato"],
+  ["Brain in a vat: how could you prove right now that your experiences are not being fed to you? What does your answer say about knowledge?", "Thought experiment"],
+  ["Trolley problem: you can divert a runaway trolley to kill one person instead of five. Does it change if you must push someone to stop it? Why?", "Thought experiment"]
+];
+const THEORIES = [
+  ["Moon landing conspiracy theories", "debunked"], ["John F. Kennedy assassination conspiracy theories", "disputed"],
+  ["Area 51", "disputed"], ["Project MKUltra", "documented"], ["Operation Northwoods", "documented"],
+  ["Tuskegee Syphilis Study", "documented"], ["Gulf of Tonkin incident", "disputed"], ["Operation Paperclip", "documented"],
+  ["Flat Earth", "debunked"], ["Paul is dead", "debunked"], ["Mandela effect", "disputed"],
+  ["Chemtrail conspiracy theory", "debunked"], ["9/11 conspiracy theories", "debunked"], ["Illuminati", "disputed"],
+  ["Dead Internet theory", "disputed"], ["Business Plot", "disputed"], ["COINTELPRO", "documented"],
+  ["Philadelphia Experiment", "debunked"], ["Roswell incident", "disputed"], ["Phoebus cartel", "documented"],
+  ["Operation Mockingbird", "disputed"]
+];
+const STATUS = { documented: ["Documented", "#15803d"], debunked: ["Debunked", "#b91c1c"], disputed: ["Disputed or unproven", "#b45309"] };
+const FEED_KINDS = { quran: "Quran verse", philosophy: "Food for thought", conspiracy: "Conspiracy file" };
+let feedPrefs = { quran: true, philosophy: true, conspiracy: true };
+try { Object.assign(feedPrefs, JSON.parse(localStorage.getItem("feedPrefs") || "{}")); } catch (e) {}
+const lastPick = {};
+function pick(kind, list) {
+  let i;
+  do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === lastPick[kind]);
+  lastPick[kind] = i; return list[i];
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function shorten(t) {
+  if (t.length <= 500) return t;
+  const cut = t.slice(0, 500), k = cut.lastIndexOf(". ");
+  return k > 200 ? cut.slice(0, k + 1) : cut + "...";
+}
+
+async function fillCard(kind) {
+  const el = $("f-" + kind); if (!el) return;
+  const body = el.querySelector(".fbody");
+  body.textContent = "Loading...";
+  try {
+    if (kind === "quran") {
+      const n = 1 + Math.floor(Math.random() * 6236);
+      const res = await fetch(`https://api.alquran.cloud/v1/ayah/${n}/editions/quran-uthmani,en.sahih`);
+      const [ar, en] = (await res.json()).data;
+      body.innerHTML = `<p class="ar" dir="rtl" lang="ar">${esc(ar.text)}</p><p>${esc(en.text)}</p><p class="note">Surah ${esc(ar.surah.englishName)} (${ar.surah.number}:${ar.numberInSurah}), Sahih International</p>`;
+    } else if (kind === "philosophy") {
+      const [t, by] = pick(kind, THOUGHTS);
+      body.innerHTML = `<p class="quote">${esc(t)}</p><p class="note">${esc(by)}</p>`;
+    } else {
+      const [title, st] = pick(kind, THEORIES);
+      const res = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title.replace(/ /g, "_")));
+      const j = await res.json();
+      const [label, color] = STATUS[st];
+      body.innerHTML = `<p><b>${esc(j.title)}</b><span class="tag" style="background:${color}">${label}</span></p><p>${esc(shorten(j.extract))}</p><p class="note"><a href="${esc(j.content_urls.desktop.page)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>`;
+    }
+  } catch (e) { body.textContent = "Could not load. Tap the refresh icon to try again."; }
+}
+
+function renderFeed() {
+  const prefs = $("feedPrefs"); prefs.innerHTML = "";
+  Object.entries(FEED_KINDS).forEach(([k, label]) => {
+    const c = mk("div", { className: "chip" + (feedPrefs[k] ? " on" : ""), textContent: label });
+    c.onclick = () => {
+      feedPrefs[k] = !feedPrefs[k];
+      try { localStorage.setItem("feedPrefs", JSON.stringify(feedPrefs)); } catch (e) {}
+      renderFeed();
+    };
+    prefs.appendChild(c);
+  });
+  const list = $("feedList"); list.innerHTML = "";
+  Object.entries(FEED_KINDS).filter(([k]) => feedPrefs[k]).forEach(([k, label]) => {
+    const card = mk("div", { className: "card", id: "f-" + k });
+    const btn = mk("button", { textContent: "\u21bb", title: "Show another" });
+    btn.onclick = () => fillCard(k);
+    const head = mk("div", { className: "fhead" });
+    head.append(mk("h2", { textContent: label }), btn);
+    card.append(head, mk("div", { className: "fbody" }));
+    list.appendChild(card);
+    fillCard(k);
+  });
+}
+$("feedRefresh").onclick = renderFeed;
 
 /* ---------- Money ---------- */
 const ACCOUNTS = [["sohar", "Sohar International"], ["nbo", "NBO"], ["muscat", "Bank Muscat"], ["cash", "Cash"]];
