@@ -177,6 +177,22 @@ const THOUGHTS = [
   ["Allegory of the cave: prisoners see only shadows on a wall and take them for reality. What shadows might you be mistaking for the real thing?", "Plato"],
   ["Brain in a vat: how could you prove right now that your experiences are not being fed to you? What does your answer say about knowledge?", "Thought experiment"],
   ["Trolley problem: you can divert a runaway trolley to kill one person instead of five. Does it change if you must push someone to stop it? Why?", "Thought experiment"]
+,
+  ["Man is condemned to be free.", "Sartre"],
+  ["Hell is other people.", "Sartre, No Exit"],
+  ["Man is born free, and everywhere he is in chains.", "Rousseau"],
+  ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius"],
+  ["He suffers more than necessary, who suffers before it is necessary.", "Seneca"],
+  ["Everything flows, nothing stands still.", "Heraclitus (attributed)"],
+  ["There is nothing either good or bad, but thinking makes it so.", "Shakespeare, Hamlet"],
+  ["That which does not kill us makes us stronger.", "Nietzsche"],
+  ["The only thing I know is that I know nothing.", "Socrates (attributed)"],
+  ["Mary's room: Mary knows every physical fact about colour but has lived in black and white. When she first sees red, does she learn something new? What does that say about consciousness?", "Thought experiment (Jackson)"],
+  ["Teleporter: a machine destroys you here and rebuilds an exact copy there. Did you survive the trip? Would you step in?", "Thought experiment (Parfit)"],
+  ["Sorites paradox: one grain of sand is not a heap, and adding one grain never makes a heap. Yet heaps exist. Where does the logic break?", "Paradox"],
+  ["Buridan's ass: a donkey equally hungry and equally close to two identical piles of hay. Can it ever choose? How do you choose when options are equal?", "Paradox"],
+  ["Philosophical zombie: imagine a being that acts exactly like you but has no inner experience. Is that even possible? How could you tell?", "Thought experiment"],
+  ["The mind is not a vessel to be filled but a fire to be kindled.", "Plutarch (paraphrased)"]
 ];
 const THEORIES = [
   ["Moon landing conspiracy theories", "debunked"], ["John F. Kennedy assassination conspiracy theories", "disputed"],
@@ -186,11 +202,16 @@ const THEORIES = [
   ["Chemtrail conspiracy theory", "debunked"], ["9/11 conspiracy theories", "debunked"], ["Illuminati", "disputed"],
   ["Dead Internet theory", "disputed"], ["Business Plot", "disputed"], ["COINTELPRO", "documented"],
   ["Philadelphia Experiment", "debunked"], ["Roswell incident", "disputed"], ["Phoebus cartel", "documented"],
-  ["Operation Mockingbird", "disputed"]
+  ["Operation Mockingbird", "disputed"],
+  ["Operation Gladio", "documented"], ["Reptilian conspiracy theory", "debunked"], ["New World Order (conspiracy theory)", "debunked"],
+  ["Bilderberg Group", "disputed"], ["HAARP", "debunked"], ["Montauk Project", "debunked"], ["Bermuda Triangle", "debunked"],
+  ["Operation Ajax", "documented"], ["Iran\u2013Contra affair", "documented"], ["Watergate scandal", "documented"],
+  ["Nayirah testimony", "documented"], ["Operation Sea-Spray", "documented"], ["Dyatlov Pass incident", "disputed"],
+  ["D. B. Cooper", "disputed"], ["Shakespeare authorship question", "disputed"], ["Hollow Earth", "debunked"]
 ];
 const STATUS = { documented: ["Documented", "#15803d"], debunked: ["Debunked", "#b91c1c"], disputed: ["Disputed or unproven", "#b45309"] };
-const FEED_KINDS = { quran: "Quran verse", philosophy: "Food for thought", conspiracy: "Conspiracy file" };
-let feedPrefs = { quran: true, philosophy: true, conspiracy: true };
+const FEED_KINDS = { quran: "Quran verse", philosophy: "Food for thought", conspiracy: "Conspiracy file", empires: "Rise and fall of empires", history: "On this day", random: "Random discovery" };
+let feedPrefs = { quran: true, philosophy: true, conspiracy: true, history: true, random: true, empires: true };
 try { Object.assign(feedPrefs, JSON.parse(localStorage.getItem("feedPrefs") || "{}")); } catch (e) {}
 const lastPick = {};
 function pick(kind, list) {
@@ -199,10 +220,77 @@ function pick(kind, list) {
   lastPick[kind] = i; return list[i];
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-function shorten(t) {
-  if (t.length <= 500) return t;
-  const cut = t.slice(0, 500), k = cut.lastIndexOf(". ");
-  return k > 200 ? cut.slice(0, k + 1) : cut + "...";
+function shorten(t, n = 500) {
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n), k = cut.lastIndexOf(". ");
+  return k > n * 0.4 ? cut.slice(0, k + 1) : cut + "...";
+}
+
+/* Empires: endless pool from Wikipedia, plus notes for famous ones */
+const EMPIRE_NOTES = {
+  "Roman Empire": { tag: "Overexpansion", points: ["Defending huge frontiers was very costly", "Debased coins caused inflation and heavy taxes", "Generals fought civil wars over the throne", "Armies relied more and more on hired foreign troops"] },
+  "Abbasid Caliphate": { tag: "Internal division", points: ["Provincial governors became independent rulers", "Palace soldiers controlled the caliphs", "The Mongols sacked Baghdad in 1258"] },
+  "Ottoman Empire": { tag: "Failure to reform", points: ["Fell behind Europe in industry and military technology", "Heavy debt to European lenders", "Nationalist revolts in the provinces", "Defeat in the First World War"] },
+  "Mongol Empire": { tag: "Succession and size", points: ["Disputes over succession split it into rival khanates", "Too vast to rule from one centre", "Local rulers adopted local cultures and loyalties"] },
+  "Al-Andalus": { tag: "Internal division", points: ["Broke into small rival taifa kingdoms", "Some rulers paid tribute to Christian kingdoms", "Granada fell to Castile and Aragon in 1492"] },
+  "Mughal Empire": { tag: "Succession and rivals", points: ["Succession wars after Aurangzeb", "Costly campaigns drained the treasury", "Regional powers and the British East India Company rose"] },
+  "Aztec Empire": { tag: "Outside invasion", points: ["Subject peoples resented tribute and joined the Spanish", "Smallpox killed a large share of the population", "Spanish steel weapons and horses gave an edge"] },
+  "Soviet Union": { tag: "Economic stagnation", points: ["Planned economy stalled while the arms race was costly", "Nationalist movements grew in the republics", "Reforms loosened political control faster than the economy improved"] },
+  "Han dynasty": { tag: "Court corruption", points: ["Eunuchs and in-laws fought for control of the court", "Land concentrated in a few hands, hurting peasants", "The Yellow Turban rebellion and warlords broke central rule"] },
+  "Classic Maya collapse": { tag: "Climate and warfare", points: ["Long droughts strained farming", "Rival city-states fought constant wars", "Causes are still debated by historians"] },
+  "Byzantine Empire": { tag: "Outside pressure", points: ["Lost much of Anatolia to the Seljuks", "The Fourth Crusade sacked Constantinople in 1204", "Became financially dependent on Italian merchants", "Ottomans took the city in 1453"] },
+  "British Empire": { tag: "Cost and new powers", points: ["Two world wars drained its finances", "Independence movements grew in the colonies", "The United States and Soviet Union became the new superpowers"] }
+};
+let empireTotal = 0;
+const WP = "https://en.wikipedia.org/w/api.php?format=json&origin=*&";
+async function wp(params) {
+  const r = await fetch(WP + params);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function randomFormerState() {
+  const q = encodeURIComponent('hastemplate:"Infobox former country" (empire OR caliphate OR sultanate OR dynasty OR khanate)');
+  if (!empireTotal) {
+    const j = await wp(`action=query&list=search&srsearch=${q}&srlimit=1&srnamespace=0`);
+    empireTotal = Math.min(j.query.searchinfo.totalhits, 5000);
+  }
+  const off = Math.floor(Math.random() * empireTotal);
+  const j = await wp(`action=query&list=search&srsearch=${q}&srlimit=1&sroffset=${off}&srnamespace=0`);
+  return j.query.search[0].title;
+}
+async function declineText(title) {
+  const p = encodeURIComponent(title);
+  const s = await wp(`action=parse&prop=sections&page=${p}`);
+  const sec = s.parse.sections.find(x => /decline|\bfall\b|collapse|dissolution|downfall|demise|disintegration|end of|overthrow|abolition/i.test(x.line));
+  if (!sec) return null;
+  const t = await wp(`action=parse&prop=text&disableeditsection=1&section=${sec.index}&page=${p}`);
+  const html = new DOMParser().parseFromString(t.parse.text["*"], "text/html");
+  const ps = [...html.querySelectorAll("p")].map(x => x.textContent.replace(/\[[^\]]*\]/g, "").trim()).filter(x => x.length > 60);
+  if (!ps.length) return null;
+  return { section: sec.line.replace(/<[^>]+>/g, ""), text: shorten(ps.slice(0, 2).join(" "), 650) };
+}
+async function fillEmpire(body) {
+  const curated = Object.keys(EMPIRE_NOTES);
+  let title, j;
+  for (let i = 0; i < 4 && !j; i++) {
+    let t;
+    if (i === 3 || Math.random() < 0.25) t = pick("empNote", curated);
+    else t = await randomFormerState().catch(() => pick("empNote", curated));
+    const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(t.replace(/ /g, "_")));
+    if (!r.ok) continue;
+    const x = await r.json();
+    if (x.type === "standard" && (x.extract || "").length > 200) { title = t; j = x; }
+  }
+  if (!j) throw new Error("no article found");
+  const note = EMPIRE_NOTES[title];
+  const dec = await declineText(j.title).catch(() => null);
+  body.innerHTML = `<p><b>${esc(j.title)}</b></p>` +
+    (j.description ? `<p class="note">${esc(j.description)}</p>` : "") +
+    `<p>${esc(shorten(j.extract, 350))}</p>` +
+    (dec ? `<p><b>Why it fell</b> <span class="note">(Wikipedia section: ${esc(dec.section)})</span></p><p>${esc(dec.text)}</p>`
+         : `<p class="note">This article has no dedicated decline section.</p>`) +
+    (note ? `<p><b>Common explanations</b><span class="tag" style="background:#475569">${esc(note.tag)}</span></p><ul>${note.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul><p class="note">Historians disagree about causes. These are widely cited ones.</p>` : "") +
+    `<p class="note"><a href="${esc(j.content_urls.desktop.page)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>`;
 }
 
 async function fillCard(kind) {
@@ -218,6 +306,18 @@ async function fillCard(kind) {
     } else if (kind === "philosophy") {
       const [t, by] = pick(kind, THOUGHTS);
       body.innerHTML = `<p class="quote">${esc(t)}</p><p class="note">${esc(by)}</p>`;
+    } else if (kind === "empires") {
+      await fillEmpire(body);
+    } else if (kind === "history") {
+      const d = new Date(), p = n => String(n).padStart(2, "0");
+      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${p(d.getMonth() + 1)}/${p(d.getDate())}`);
+      const ev = (await res.json()).events;
+      const e = ev[Math.floor(Math.random() * ev.length)];
+      body.innerHTML = `<p class="quote">${esc(e.year)}</p><p>${esc(e.text)}</p>`;
+    } else if (kind === "random") {
+      const res = await fetch("https://en.wikipedia.org/api/rest_v1/page/random/summary");
+      const j = await res.json();
+      body.innerHTML = `<p><b>${esc(j.title)}</b></p><p>${esc(shorten(j.extract))}</p><p class="note"><a href="${esc(j.content_urls.desktop.page)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>`;
     } else {
       const [title, st] = pick(kind, THEORIES);
       const res = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title.replace(/ /g, "_")));
@@ -225,7 +325,7 @@ async function fillCard(kind) {
       const [label, color] = STATUS[st];
       body.innerHTML = `<p><b>${esc(j.title)}</b><span class="tag" style="background:${color}">${label}</span></p><p>${esc(shorten(j.extract))}</p><p class="note"><a href="${esc(j.content_urls.desktop.page)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>`;
     }
-  } catch (e) { body.textContent = "Could not load. Tap the refresh icon to try again."; }
+  } catch (e) { body.textContent = "Could not load (" + (e.message || e) + "). Tap the refresh icon to try again."; }
 }
 
 function renderFeed() {
