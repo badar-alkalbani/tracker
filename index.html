@@ -50,6 +50,14 @@
     .item button { padding: 6px; background: #fee2e2; color: #b91c1c; font-size: 18px; }
     .add { width: 100%; margin-top: 6px; background: #e2e8f0; color: #0f172a; }
     .acc { display: grid; grid-template-columns: 1fr 120px; gap: 6px; margin-bottom: 6px; align-items: center; font-size: 15px; }
+    .fhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .fhead h2 { margin: 0; }
+    .fhead button { padding: 4px 12px; background: #e2e8f0; font-size: 18px; }
+    .fbody p { margin: 6px 0; line-height: 1.5; }
+    .fbody a { color: #0f766e; }
+    .ar { font-size: 24px; line-height: 1.9 !important; }
+    .quote { font-size: 18px; }
+    .tag { color: white; font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; }
   </style>
 </head>
 <body>
@@ -68,6 +76,7 @@
       <button class="tab on" id="tabLog">Log</button>
       <button class="tab" id="tabDash">Dashboard</button>
       <button class="tab" id="tabMoney">Money</button>
+      <button class="tab" id="tabFeed">Feed</button>
     </div>
 
     <main id="logView">
@@ -107,6 +116,12 @@
       </div>
       <div class="card"><div class="stats" id="moneyStats"></div></div>
       <button class="primary" id="saveMoney">Save month</button>
+    </main>
+
+    <main id="feedView" hidden>
+      <div class="card"><h2>I want to see</h2><div class="row" id="feedPrefs"></div></div>
+      <div id="feedList"></div>
+      <button class="primary" id="feedRefresh">Refresh all</button>
     </main>
   </div>
 
