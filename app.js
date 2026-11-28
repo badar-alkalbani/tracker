@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, collection, query, orderBy, limit, getDocs }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -240,7 +240,10 @@ $("saveMoney").onclick = saveMoney;
 
 $("date").onchange = loadDay;
 $("save").onclick = saveDay;
-$("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider());
+$("loginBtn").onclick = async () => {
+  await setPersistence(auth, browserLocalPersistence);
+  await signInWithPopup(auth, new GoogleAuthProvider());
+};
 $("logoutBtn").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, u => {
