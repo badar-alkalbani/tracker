@@ -1,5 +1,5 @@
 // Caches the app so it opens instantly, then quietly updates in the background.
-const CACHE = "tracker-v2";
+const CACHE = "tracker-v3";
 const SHELL = ["./", "./index.html", "./app.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
