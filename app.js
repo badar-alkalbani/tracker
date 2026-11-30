@@ -14,6 +14,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence);
 // Keeps a copy of your data on the phone so the app shows it instantly
 const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 
@@ -107,8 +108,11 @@ async function loadHistory() {
 $("date").onchange = loadDay;
 $("save").onclick = saveDay;
 $("loginBtn").onclick = async () => {
-  await setPersistence(auth, browserLocalPersistence);
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  try {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  } catch (e) {
+    alert("Login error: " + e.code);
+  }
 };
 $("logoutBtn").onclick = () => signOut(auth);
 
