@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f766e">
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js">
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js">
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js">
   <title>My Tracker</title>
   <style>
     * { box-sizing: border-box; }
@@ -26,15 +22,38 @@
     .primary { background: #0f766e; color: white; width: 100%; margin-top: 10px; }
     .ghost { background: transparent; color: white; border: 1px solid white; padding: 6px 10px; font-size: 13px; }
     #login { text-align: center; padding: 60px 20px; }
-    #loading { text-align: center; padding: 120px 20px; color: #0f766e; font-size: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     td, th { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; text-align: center; }
     .good { color: #15803d; font-weight: 600; }
     .bad { color: #b91c1c; font-weight: 600; }
+    .tabs { display: flex; background: white; border-bottom: 1px solid #e2e8f0; }
+    .tab { flex: 1; background: none; border-radius: 0; padding: 12px; color: #64748b; border-bottom: 3px solid transparent; }
+    .tab.on { color: #0f766e; border-bottom-color: #0f766e; font-weight: 600; }
+    .seg { display: flex; gap: 8px; margin-bottom: 12px; }
+    .seg button { flex: 1; background: white; border: 1px solid #cbd5e1; padding: 8px; font-size: 14px; }
+    .seg button.on { background: #0f766e; color: white; border-color: #0f766e; }
+    .stats { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .stat { background: #f1f5f9; border-radius: 10px; padding: 10px; }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { font-size: 12px; color: #475569; }
+    svg { width: 100%; height: auto; display: block; }
+    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; }
+    .bar-row .name { width: 64px; }
+    .bar-row .track { flex: 1; background: #e2e8f0; border-radius: 6px; height: 12px; overflow: hidden; }
+    .bar-row .fill { background: #0f766e; height: 100%; }
+    .bar-row .pct { width: 40px; text-align: right; }
+    .note { font-size: 12px; color: #64748b; margin: 6px 0 0; }
+    input[type=month], .item input[type=text] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+    .item { display: grid; grid-template-columns: 1fr 90px 26px 34px; gap: 6px; margin-bottom: 6px; align-items: center; }
+    .item input[type=text], .item input[type=number] { padding: 8px; font-size: 15px; }
+    .item input[type=checkbox] { width: 20px; height: 20px; }
+    .item button { padding: 6px; background: #fee2e2; color: #b91c1c; font-size: 18px; }
+    .add { width: 100%; margin-top: 6px; background: #e2e8f0; color: #0f172a; }
+    .acc { display: grid; grid-template-columns: 1fr 120px; gap: 6px; margin-bottom: 6px; align-items: center; font-size: 15px; }
   </style>
 </head>
 <body>
-  <div id="loading">Loading…</div>
+  <div id="splash" style="text-align:center;padding:80px 20px;color:#64748b">Loading...</div>
 
   <div id="login" hidden>
     <h1>My Tracker</h1>
@@ -47,44 +66,53 @@
       <strong>My Tracker</strong>
       <button class="ghost" id="logoutBtn">Sign out</button>
     </header>
-    <main>
-      <div class="card">
-        <h2>Day</h2>
-        <input type="date" id="date">
-      </div>
+    <div class="tabs">
+      <button class="tab on" id="tabLog">Log</button>
+      <button class="tab" id="tabDash">Dashboard</button>
+      <button class="tab" id="tabMoney">Money</button>
+    </div>
 
-      <div class="card">
-        <h2>Prayers</h2>
-        <div class="row" id="prayers"></div>
-      </div>
-
-      <div class="card">
-        <h2>Workout</h2>
-        <div class="row">
-          <div class="chip" id="workout">Done today</div>
-        </div>
-      </div>
-
+    <main id="logView">
+      <div class="card"><h2>Day</h2><input type="date" id="date"></div>
+      <div class="card"><h2>Prayers</h2><div class="row" id="prayers"></div></div>
+      <div class="card"><h2>Workout</h2><div class="row"><div class="chip" id="workout">Done today</div></div></div>
       <div class="card">
         <h2>Sleep and food</h2>
         <label>Sleep (hours)</label>
         <input type="number" id="sleep" step="0.25" min="0" max="24">
         <label>Calories eaten (kcal)</label>
         <input type="number" id="kcal" min="0">
-        <label>Daily calorie target (kcal)</label>
-        <input type="number" id="target" min="0">
         <p id="deficit"></p>
       </div>
-
       <button class="primary" id="save">Save</button>
-
       <div class="card" style="margin-top:14px">
         <h2>Last 14 days</h2>
         <table id="history"></table>
       </div>
     </main>
+
+    <main id="dashView" hidden>
+      <div class="card"><div class="stats" id="stats"></div></div>
+      <div class="card"><h2>Sleep (hours)</h2><div id="sleepChart"></div></div>
+      <div class="card"><h2>Prayers per day</h2><div id="prayerChart"></div></div>
+      <div class="card"><h2>Workouts</h2><div id="workoutChart"></div></div>
+    </main>
+
+    <main id="moneyView" hidden>
+      <div class="card"><h2>Month</h2><input type="month" id="month"></div>
+      <div class="card"><h2>Salary by account</h2><div id="accounts"></div></div>
+      <div class="card">
+        <h2>Expenses</h2>
+        <div id="items"></div>
+        <button class="add" id="addItem">+ Add expense</button>
+        <p class="note">Tick the box for items that repeat every month. Unticked items are one-off and are not copied to next month.</p>
+      </div>
+      <div class="card"><div class="stats" id="moneyStats"></div></div>
+      <button class="primary" id="saveMoney">Save month</button>
+    </main>
+
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>
